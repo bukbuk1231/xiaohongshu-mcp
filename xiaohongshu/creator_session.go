@@ -13,18 +13,20 @@ import (
 )
 
 const (
-	creatorHost        = "creator.xiaohongshu.com"
 	creatorPublishPath = "/publish/publish"
-	urlOfPublic        = "https://" + creatorHost + creatorPublishPath + "?source=official"
 
 	creatorReadyTimeout = 20 * time.Second
 )
+
+func urlOfPublic() string {
+	return creatorBaseURL() + creatorPublishPath + "?source=official"
+}
 
 func newPublishAction(page *rod.Page, tabName string) (*PublishAction, error) {
 	setup := page.Timeout(creatorReadyTimeout)
 	defer setup.CancelTimeout()
 
-	if err := setup.Navigate(urlOfPublic); err != nil {
+	if err := setup.Navigate(urlOfPublic()); err != nil {
 		return nil, errors.Wrap(err, "打开创作者中心发布页失败")
 	}
 	if err := waitCreatorPublishPage(setup); err != nil {
@@ -84,13 +86,13 @@ func creatorPublishRoute(rawURL string) (canUpload bool, blocked error) {
 		return false, nil
 	}
 	host, path := u.Hostname(), u.EscapedPath()
-	if u.Scheme != "https" || (host != "xiaohongshu.com" && !strings.HasSuffix(host, ".xiaohongshu.com")) {
+	if u.Scheme != "https" || !isSiteHost(host) {
 		return false, nil
 	}
 	if err := classifyBlockedPath(path); err != nil {
 		return false, err
 	}
-	if host != creatorHost {
+	if !isCreatorHost(host) {
 		return false, nil
 	}
 	if path == "/login" || strings.HasPrefix(path, "/login/") {

@@ -21,10 +21,10 @@ import (
 // 创作者中心「数据看板」各页面，以及页面加载时自己会请求的接口。
 // 只监听这些接口的响应，不构造请求，签名由页面自己处理。
 const (
-	urlCreatorAccount  = "https://creator.xiaohongshu.com/statistics/account"
-	urlCreatorAnalysis = "https://creator.xiaohongshu.com/statistics/data-analysis"
-	urlCreatorFans     = "https://creator.xiaohongshu.com/statistics/fans-data"
-	urlCreatorNote     = "https://creator.xiaohongshu.com/statistics/note-detail?noteId="
+	pathCreatorAccount  = "/statistics/account"
+	pathCreatorAnalysis = "/statistics/data-analysis"
+	pathCreatorFans     = "/statistics/fans-data"
+	pathCreatorNote     = "/statistics/note-detail?noteId="
 
 	apiAccountBase     = "/api/galaxy/v2/creator/datacenter/account/base"
 	apiAccountSource   = "/api/galaxy/v2/creator/datacenter/audience/source/account"
@@ -242,10 +242,10 @@ func (a *CreatorStatsAction) Overview(ctx context.Context, days int) (*CreatorSt
 		url   string
 		paths []string
 	}{
-		{urlCreatorAccount, []string{apiAccountBase, apiAccountSource}},
+		{creatorBaseURL() + pathCreatorAccount, []string{apiAccountBase, apiAccountSource}},
 		// shortcut: 只取内容分析页默认的第一页（近 30 天发布、最多 10 篇），总数见 notes_total；要更多再做翻页。
-		{urlCreatorAnalysis, []string{apiNoteList}},
-		{urlCreatorFans, []string{apiFansOverall, apiActiveFans}},
+		{creatorBaseURL() + pathCreatorAnalysis, []string{apiNoteList}},
+		{creatorBaseURL() + pathCreatorFans, []string{apiFansOverall, apiActiveFans}},
 	} {
 		got, err := captureAPIs(ctx, a.page, step.url, step.paths...)
 		if err != nil {
@@ -262,7 +262,7 @@ func (a *CreatorStatsAction) Note(ctx context.Context, noteID string) (*NoteStat
 	if noteID == "" {
 		return nil, fmt.Errorf("note_id 不能为空")
 	}
-	bodies, err := captureAPIs(ctx, a.page, urlCreatorNote+url.QueryEscape(noteID),
+	bodies, err := captureAPIs(ctx, a.page, creatorBaseURL()+pathCreatorNote+url.QueryEscape(noteID),
 		apiNoteBase, apiNoteSource, apiNoteAudience)
 	if err != nil {
 		return nil, err
@@ -480,7 +480,7 @@ func creatorStatsPermissionError(message string) error {
 
 func matchCreatorAPI(raw string, paths []string) string {
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() != "creator.xiaohongshu.com" || !slices.Contains(paths, u.Path) {
+	if err != nil || !isCreatorHost(u.Hostname()) || !slices.Contains(paths, u.Path) {
 		return ""
 	}
 	return u.Path
@@ -492,7 +492,7 @@ func onCreatorLogin(page *rod.Page) bool {
 		return false
 	}
 	u, err := url.Parse(tree.FrameTree.Frame.URL)
-	return err == nil && u.Hostname() == "creator.xiaohongshu.com" && strings.HasPrefix(u.Path, "/login")
+	return err == nil && isCreatorHost(u.Hostname()) && strings.HasPrefix(u.Path, "/login")
 }
 
 // apiData 解开 {success, msg, data} 外壳。
